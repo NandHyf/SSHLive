@@ -162,3 +162,5 @@ sshlive
 ## Design
 
 Why sshlive looks the way it does — a single binary with an embedded WebUI, a CLI/Manager split over loopback HTTP, port-bind single-instance locking, the `conduit` local data plane, OpenSSH transport semantics, and the authentication boundary — is summarized in [design.md](design.md).
+
+Permalink: [https://github.com/NandHyf/SSHLive/blob/master/README.md#design](https://github.com/NandHyf/SSHLive/blob/master/README.md#design).

@@ -158,3 +158,5 @@ sshlive
 ## 设计说明
 
 为什么 sshlive 是现在这个形态——单二进制内嵌 WebUI、CLI 与 Manager 经回环 HTTP 分工、以端口绑定实现单实例、`conduit` 本地数据面、沿用 OpenSSH 传输语义，以及认证边界——见 [design-zh.md](design-zh.md)。
+
+固定链接：[https://github.com/NandHyf/SSHLive/blob/master/README-zh.md#design](https://github.com/NandHyf/SSHLive/blob/master/README-zh.md#design)。
