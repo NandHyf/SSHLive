@@ -1,0 +1,810 @@
+/* sshlive WebUI — §9 视觉规范:极简直角,严格 0 圆角。
+   色值经 CSS 变量走主题系统:本 :root 是 default-light 的首屏镜像,
+   完整色板以 theme.ts builtinVars 与 which-color.txt 为准;组件只消费 token,
+   不得写死 hex。状态色由 tone.ts 唯一决策表 → .tone-* → --bar-* 下发。
+   布局对齐 prd/appv0.1原型图截图 + docs/UI-原型差异清单.md。 */
+
+:root {
+  /* 基础色板:hex 只在这里(及 theme.ts 的浅色镜像)出现 */
+  --bg: #F3F3F3;
+  --text: #121212;
+  --theme: #00ACEE;
+  --theme-deep: #0071C5;
+  --divider: #ECECEC;
+  --icon-soft: #CDCDCD;
+  --ok: #7bed9f;
+  --error: #eb3b5a;
+  --warn: #fd9644;
+  --caution: #fed330;
+  --muted: #ADADAD;
+  --status-text: #767171;
+  --note-text: #A5B1C2;
+  --on-accent: #FFFFFF;
+  --overlay: rgba(18, 18, 18, 0.55);
+  /* 卡片/弹窗/toast 阴影:alpha 派生自 #121212(浅)与 #000(深),随主题切换 */
+  --shadow: rgba(18, 18, 18, 0.10);
+  --border: var(--divider);
+  --panel: var(--bg);
+  /* 状态色:仅 idle 是独立色值,其余复用语义色别名,保证只有一套色板 */
+  --bar-idle: #008F9A;
+  --bar-in-use: var(--ok);
+  --bar-retrying: var(--warn);
+  --bar-failed: var(--error);
+  --bar-stopped: var(--muted);
+  /* 页面首行几何:折叠按钮与快速筛选共用同一条中线。
+     三个量集中在这里,避免各页面各自写 padding 魔数。 */
+  --main-top: 20px;
+  --page-head-h: 56px;
+  --head-center: calc(var(--main-top) + var(--page-head-h) / 2);
+  /* 设置页标签列/控件列宽度:固定列宽保证各语言下下拉框右缘一致 */
+  --settings-label-w: 130px;
+  --settings-input-w: 240px;
+}
+
+* { box-sizing: border-box; border-radius: 0 !important; }
+
+html, body, #root {
+  margin: 0;
+  min-height: 100%;
+}
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--icon-soft) transparent;
+}
+html::-webkit-scrollbar { width: 8px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: var(--icon-soft); }
+html::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 15px;
+  min-height: 100vh;
+}
+#root, .app { min-height: 100vh; }
+
+/* ---- 布局壳 ----
+   侧栏+内容为一块板,视口内居中;侧栏向内容靠齐。
+   内轨 max-content 贴内容,轨内左对齐(图标/短条同一竖线)。
+   文档滚动(条在窗口右缘);侧栏 sticky 钉视口,退出仍在窗底。
+   收起后整块变窄并重新居中(不保留 258 空槽)。 */
+.app {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+.shell {
+  display: flex;
+  min-height: 100vh;
+  max-width: 100%;
+  min-width: 0;
+}
+.sidebar {
+  width: 258px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: flex-start;
+}
+.sidebar.collapsed,
+.sidebar.mini {
+  width: 52px;
+  align-items: center;
+}
+.nav-rail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: max-content;
+  max-width: 100%;
+}
+.sidebar.collapsed .nav-rail,
+.sidebar.mini .nav-rail {
+  width: 100%;
+  align-items: center;
+}
+.main {
+  box-sizing: border-box;
+  flex: 1 1 1000px;
+  width: 1000px;
+  min-width: 0;
+  padding: 20px 24px;
+}
+.page { width: 100%; max-width: none; }
+
+/* 每个页面的第一行都占同一个高度:快速筛选在这里,没有筛选的页面保留同高占位行。
+   折叠按钮按 --head-center 对齐这条行,不再依赖某个页面的具体内容高度。 */
+.page-head {
+  height: var(--page-head-h);
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.page-head.no-line { border-bottom: none; } /* 设置页保留占位高度,不显示底部横线 */
+
+.nav-toggle {
+  background: none; border: none; cursor: pointer;
+  color: var(--icon-soft);
+  /* 18px 图标的半高 9px,图标中心落在 --head-center 上 */
+  padding: calc(var(--head-center) - 9px) 16px 8px;
+  display: flex; align-items: center;
+  align-self: flex-end;
+}
+.sidebar.collapsed .nav-toggle,
+.sidebar.mini .nav-toggle {
+  align-self: center;
+  /* 窄栏图标因为 .nav-item-inner 的 12px 左留白,中心落在轨内 32px 处;
+     折叠按钮补同量左内边距,让图标共用同一条竖线(否则会左偏 6px)。 */
+  padding: calc(var(--head-center) - 9px) 0 8px 12px;
+}
+/* 退化/会话上限 banner 会占掉一个首行高度,首行随之下移一行,按钮同步跟随 */
+.shell:has(.stream-banner) .nav-toggle {
+  padding-top: calc(var(--head-center) + var(--page-head-h) - 9px);
+}
+.nav-toggle:hover { color: var(--theme); }
+.nav-spacer { flex: 1; }
+
+.nav-item {
+  display: flex; align-items: center; justify-content: flex-start;
+  padding: 18px 16px; border: none; background: none;
+  color: var(--text); cursor: pointer; width: 100%;
+  font-size: 22px;
+}
+.nav-item:hover { opacity: 0.7; }
+.nav-item.active { color: var(--text); }
+.nav-item-inner {
+  display: flex; align-items: center; gap: 14px;
+  position: relative;
+  padding-left: 14px;
+}
+.nav-item.active .nav-item-inner::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 6px; height: 1em;
+  background: var(--theme);
+}
+.nav-item.justify { justify-content: center; padding: 18px 0; }
+.nav-item.justify .nav-item-inner { padding-left: 12px; }
+
+/* ---- 设备卡片(开放列表,行间浅分隔) ---- */
+.card {
+  background: var(--bg);
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 0;
+  display: flex;
+}
+/* 全应用唯一色条调度:.tone-* 只管颜色(色值全走 token),几何由色条类负责。
+   各页面保留自己的语义名(state/category/compatibility),但都经 tone.ts 映射到这里。 */
+.tone-in-use { background: var(--bar-in-use); }
+.tone-idle { background: var(--bar-idle); }
+.tone-retrying { background: var(--bar-retrying); }
+.tone-failed { background: var(--bar-failed); }
+.tone-stopped { background: var(--bar-stopped); }
+.tone-app { background: var(--muted); }
+.tone-ok { background: var(--ok); }
+.tone-error { background: var(--error); }
+.tone-caution { background: var(--caution); }
+/* UI-12:主题「部分兼容」与 toast warning 同用 warn 语义,色板不再分叉 */
+.tone-warn { background: var(--warn); }
+.tone-theme { background: var(--theme); }
+.tone-none { background: transparent; }
+
+.color-bar { width: 8px; flex: none; margin: 16px 0; }
+.color-bar.thin { width: 6px; height: 1.3em; margin: 0 14px 0 0; }
+.card-body { flex: 1; padding: 16px 12px 16px 20px; min-width: 0; }
+.card-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card-row1 {
+  display: flex; align-items: center; gap: 12px;
+}
+.card-name-wrap {
+  flex: 0 0 auto; min-width: 260px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 24px; font-weight: 700; /* 名称与原地编辑框共用字号/字重 */
+}
+.card-addr-wrap {
+  flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.card-addr { color: var(--muted); font-family: Consolas, monospace; font-size: 20px; }
+.card-status { font-size: 16px; color: var(--status-text); flex: none; }
+.card-status.em { color: var(--text); font-weight: 600; }
+.card-row2 {
+  display: flex; align-items: baseline; gap: 16px; margin-top: 8px;
+}
+.card-summary { color: var(--muted); font-size: 16px; flex: 1; min-width: 0; }
+.card-duration {
+  display: inline-block; max-width: 14ch; white-space: nowrap;
+  font-variant-numeric: tabular-nums; /* 实际宽度由格式上限(最宽 >99y 364d 23,约 12 字符)保证;14ch 为含中文全角字形的兜底余量 */
+}
+.card-actions { display: flex; gap: 28px; flex: none; }
+.icon-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--icon-soft); padding: 2px; display: inline-flex; align-items: center;
+}
+.icon-btn:hover { color: var(--theme); }
+.icon-btn:disabled { color: var(--muted); cursor: not-allowed; }
+.link-btn {
+  background: none; border: none; cursor: pointer; padding: 0;
+  color: var(--theme); font-size: 16px;
+}
+.link-btn:hover { color: var(--theme-deep); }
+.link-btn:disabled { color: var(--muted); cursor: not-allowed; }
+
+.error-box {
+  background: var(--divider);
+  border-radius: 6px !important; /* 详情框例外(原型浅灰框微圆角);K5/C4 已同步,色条仍严格直角 */
+  position: relative;
+  padding: 12px 40px 12px 14px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: Consolas, monospace;
+}
+.error-box .icon-btn { position: absolute; top: 8px; right: 8px; }
+.error-probe { margin-top: 6px; }
+
+.task-row {
+  background: var(--divider);
+  border-radius: 6px !important; /* 详情框例外,同 .error-box */
+  padding: 8px 14px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.task-row .task-label {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 原地编辑:继承 .card-name-wrap 的字号/字重,透明底+下划线提示编辑态,
+   替换名称显示而不再在名称旁另起一个 180px 的独立框。 */
+.alias-input {
+  font: inherit; color: inherit;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--theme);
+  padding: 0;
+  width: 260px; max-width: 100%; min-width: 0;
+}
+.alias-input:focus { outline: none; }
+
+/* ---- 筛选/tabs ---- */
+.toolbar {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 8px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 12px;
+}
+/* 作为共享首行时由 .page-head 统一给出高度,并垂直居中其内容 */
+.toolbar.page-head { padding-bottom: 0; }
+.tabs { display: flex; gap: 16px; flex-wrap: wrap; }
+/* 工具栏弹性间隔:把搜索框推到右侧;中间宽度(768-900)下由媒体查询归零,避免挤压 tab。 */
+.toolbar-spacer { flex: 1 1 auto; }
+.tab {
+  border: none; background: none; cursor: pointer;
+  padding: 6px 8px; font-size: 16px; color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tab:hover { color: var(--theme); }
+.tab.active { background: none; color: var(--theme); }
+.tab .badge { font-weight: 700; }
+
+.search-wrap {
+  position: relative; display: inline-flex; align-items: center;
+}
+.search-wrap.fill { width: 100%; }
+.search-input {
+  font: inherit; color: inherit;
+  background: var(--divider);
+  border: none;
+  padding: 10px 36px 10px 14px;
+  /* 1.2:缩到原 300px 的 2/3,足够显示 192.168.111.111;完整内容走 title tooltip */
+  width: 200px;
+}
+.search-wrap.fill .search-input { width: 100%; }
+.search-input:focus { outline: none; }
+/* UI-06:键盘聚焦保留可见描边,只去掉鼠标点击时的默认 outline */
+.search-input:focus-visible { outline: 2px solid var(--theme); outline-offset: -2px; }
+/* ADR-0073:右侧图标按 value 在放大镜/x 间切换,同一位置,不再并排留位。 */
+.search-icon {
+  position: absolute; right: 10px;
+  color: var(--icon-soft); pointer-events: none;
+}
+.search-clear { position: absolute; right: 10px; }
+.search-wrap.icon-left .search-input { padding-left: 36px; padding-right: 14px; }
+.search-wrap.icon-left.has-value .search-input { padding-right: 36px; }
+.search-wrap.icon-left .search-icon { left: 10px; right: auto; }
+.search-wrap.icon-left.has-value .search-icon { left: 10px; right: auto; }
+
+.count-note { color: var(--muted); font-size: 13px; }
+
+.filter-bar {
+  display: flex; flex-direction: column; gap: 12px;
+  margin-bottom: 8px;
+}
+.filter-bar .tabs {
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 12px;
+}
+
+/* ---- 空态 ---- */
+.empty {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 48px 0; color: var(--muted); gap: 12px;
+}
+
+/* ---- 日志条目 ---- */
+.log-card {
+  display: flex;
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 0;
+  position: relative;
+}
+.log-body { flex: 1; padding: 14px 40px 14px 16px; min-width: 0; }
+.log-meta { color: var(--muted); font-size: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+.log-summary { margin-top: 4px; font-size: 18px; font-weight: 600; color: var(--text); }
+.log-raw { color: var(--muted); margin-top: 4px; word-break: break-all; font-size: 14px; }
+.log-card .copy-abs { position: absolute; right: 10px; bottom: 8px; }
+
+/* ---- 主题项(带框线的整行可点卡片) ---- */
+.theme-item {
+  display: flex; align-items: center;
+  border: 1px solid var(--divider); padding: 16px 12px; margin: 0 0 8px;
+  background: none; cursor: pointer; width: 100%;
+  text-align: left; color: var(--text); font: inherit;
+}
+.theme-item:hover { opacity: 0.75; }
+.theme-name { font-size: 20px; }
+.theme-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+/* ---- 设置 ---- */
+.setting-row {
+  display: flex; align-items: center; gap: 16px;
+  border: none; padding: 16px 0; margin-bottom: 0;
+}
+.setting-label {
+  font-size: 22px; font-weight: 600;
+  display: flex; align-items: center; gap: 10px;
+}
+.dropdown { position: relative; }
+.select-box {
+  background: var(--divider);
+  padding: 12px 16px;
+  color: var(--status-text);
+  min-width: 320px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+}
+.select-box .select-sep {
+  width: 1px; height: 1.1em; background: var(--icon-soft); margin-left: auto;
+}
+.dropdown-menu {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+  background: var(--divider); border: none; min-width: 100%;
+}
+.dropdown-menu button {
+  display: block; width: 100%; text-align: left;
+  border: none; background: none; cursor: pointer;
+  padding: 10px 16px; font-size: 16px; color: var(--status-text);
+}
+.dropdown-menu button:hover { opacity: 0.75; }
+
+/* ---- 存储占用(ADR-0031/0032/0033/0074/0075) ----
+   容量是量值不是状态,用禁用框承载,不套状态色条;危险操作色统一取 --error(#eb3b5a),
+   严格 0 圆角由全局规则保证,不在此处写任何 radius。 */
+.setting-section {
+  border-top: 1px solid var(--divider);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.setting-section-title {
+  font-size: 22px; font-weight: 600;
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 4px;
+}
+.setting-size {
+  background: var(--divider); border: none;
+  color: var(--status-text); font: inherit; font-size: 16px;
+  padding: 10px 16px; min-width: 200px;
+}
+.setting-size:disabled { cursor: default; opacity: 1; }
+.btn-clear {
+  border: none; background: var(--divider); color: var(--text);
+  padding: 10px 18px; font: inherit; font-size: 16px; cursor: pointer;
+}
+.btn-clear:hover { opacity: 0.8; }
+.btn-clear:active { background: var(--error); color: var(--on-accent); }
+.setting-days {
+  background: var(--bg); border: 1px solid var(--divider);
+  color: var(--text); font: inherit; font-size: 16px;
+  padding: 9px 12px; width: 96px;
+}
+.setting-days:disabled { background: var(--divider); color: var(--status-text); }
+.setting-unit { font-size: 16px; }
+.setting-hint-row { padding-top: 0; padding-bottom: 8px; margin-top: -10px; }
+/* 提示文案与输入框左缘对齐(标签列 130px + gap 16px) */
+.setting-hint {
+  font-size: 14px; color: var(--status-text);
+  margin-left: calc(var(--settings-label-w) + 16px);
+}
+.setting-meta { color: var(--status-text); font-size: 16px; }
+.setting-meta .setting-label { font-size: 16px; font-weight: 400; }
+
+/* 子项缩进:标签列固定 130px;wrapper 左内边距 54px(约对齐「存储占用」的「占」字),
+   输入框统一 240px 成一列,按钮贴在旁边。 */
+/* 首行上移,与侧栏「设备列表」文字顶部平齐(实测 y=83) */
+.setting-row.setting-primary { padding-top: 0; margin-top: -8px; }
+.setting-row.setting-primary > .setting-label,
+.setting-subrows .setting-row > .setting-label { flex: 0 0 var(--settings-label-w); }
+.setting-row.setting-primary > .dropdown {
+  width: var(--settings-input-w);
+  margin-left: 54px; /* 与输入框列左缘对齐 */
+}
+.setting-row.setting-primary .select-box {
+  min-width: 0; width: 100%;
+  white-space: nowrap; /* 语言名不换行 */
+}
+.setting-subrows {
+  width: calc(var(--settings-label-w) + 16px + var(--settings-input-w) + 16px + 72px + 54px);
+  padding-left: 54px;
+}
+/* 输入框成一列(同左缘/同宽);按钮贴在各自输入框旁边,不顶到行末 */
+.setting-subrows .setting-size,
+.setting-subrows .setting-days {
+  min-width: var(--settings-input-w); width: var(--settings-input-w);
+  flex: 0 0 var(--settings-input-w);
+  text-align: center;
+}
+.setting-subrows .setting-controls { display: flex; align-items: center; gap: 16px; }
+
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--overlay);
+  display: flex; align-items: center; justify-content: center;
+}
+.confirm-modal {
+  background: var(--bg); border: 1px solid var(--divider);
+  padding: 28px; min-width: 380px; max-width: 90vw;
+  position: relative;
+  box-shadow: 0 2px 10px var(--shadow);
+}
+.modal-card { max-height: 80vh; overflow: auto; }
+.modal-card.is-loading .modal-body,
+.modal-card.is-loading .exit-actions { opacity: .55; pointer-events: none; }
+.modal-body { margin-bottom: 24px; }
+.modal-fields { display: flex; flex-direction: column; gap: 14px; }
+.modal-field label { display: block; font-size: 13px; margin-bottom: 6px; }
+.modal-field input {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--divider);
+  background: var(--bg); color: var(--text);
+}
+.modal-field input:focus { outline: none; border-color: var(--modal-accent, var(--theme)); }
+.modal-field-err { display: block; color: var(--error); font-size: 13px; margin-top: 4px; }
+.modal-msg { color: var(--status-text); font-size: 14px; margin-bottom: 14px; }
+.modal-msg.error { color: var(--error); }
+.modal-msg.success { color: var(--ok); }
+.modal-login-row { display: flex; align-items: center; gap: 12px; }
+.modal-login-row input { flex: 1; min-width: 0; }
+.modal-login-row button {
+  border: none; background: var(--modal-accent, var(--theme)); color: var(--on-accent);
+  padding: 10px 18px; cursor: pointer;
+}
+.modal-login-row button:disabled { opacity: .6; cursor: not-allowed; }
+.confirm-close {
+  position: absolute; top: 16px; right: 16px;
+  border: none; background: none; cursor: pointer; color: var(--status-text);
+}
+.confirm-body { font-size: 16px; margin-bottom: 24px; }
+/* 弹窗标题与按钮复用退出确认样式(.exit-title/.exit-actions/.exit-cancel/.exit-confirm) */
+/* ADR-0059:一个 variant 决定一个强调色;色条/按钮/focus 全消费 --modal-accent */
+.modal-card { --modal-accent: var(--theme); }
+.modal-card.modal-idle { --modal-accent: var(--bar-idle); }
+.modal-card.modal-warn { --modal-accent: var(--warn); }
+.modal-card.modal-danger { --modal-accent: var(--error); }
+.modal-card.modal-success { --modal-accent: var(--ok); }
+.modal-card.modal-neutral { --modal-accent: var(--muted); }
+.modal-title { --modal-bar: var(--modal-accent, var(--theme)); }
+.modal-status { font-size: 14px; font-weight: 400; color: var(--status-text); }
+.modal-status.modal-status-error { color: var(--error); }
+.modal-status.modal-status-success { color: var(--ok); }
+/* 加载图标用 lucide LoaderCircle 矢量圆,不写 border-radius(严格 0 圆角仅约束矩形色块) */
+.modal-spin { animation: modalSpin 1s linear infinite; color: var(--modal-bar, var(--theme)); }
+@keyframes modalSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .modal-spin { animation: none; } }
+@media (max-width: 767px) {
+  .modal-card { min-width: 0; width: calc(100vw - 32px); }
+  .modal-login-row { flex-direction: column; align-items: stretch; }
+}
+.exit-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- 退出确认弹窗(终态卡片样式见 .backend-stopping-card) ---- */
+.exit-title {
+  font-size: 24px; font-weight: 700; margin: 0 0 16px;
+  display: flex; align-items: center; gap: 12px;
+}
+.exit-title::before {
+  content: ""; display: inline-block;
+  width: 4px; height: 1em; background: var(--modal-bar, var(--error)); flex: none;
+}
+.exit-title.plain::before { display: none; }
+.exit-note { color: var(--note-text); font-size: 14px; font-weight: 400; }
+.exit-body { line-height: 2; margin: 0 0 20px; white-space: pre-line; font-size: 16px; }
+.exit-num { font-weight: 700; }
+.exit-num.nonzero { color: var(--error); }
+.exit-num.zero { color: var(--muted); }
+.exit-actions { display: flex; justify-content: flex-end; gap: 32px; }
+.exit-actions button {
+  font-size: 16px; padding: 0; cursor: pointer;
+  border: none; background: none;
+}
+.exit-cancel { color: var(--muted); }
+.exit-confirm { color: var(--error); }
+.modal-confirm { color: var(--modal-accent, var(--theme)); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.modal-loading { display: flex; justify-content: center; margin-top: 12px; }
+.exit-actions button:hover { opacity: 0.75; }
+
+/* ---- 流状态提示(前端兜底) ---- */
+.stream-banner { padding: 8px 14px; margin-bottom: 12px; font-size: 13px; color: var(--bg); }
+.stream-banner.retry { background: var(--warn); }
+.stream-banner.dead { background: var(--error); }
+
+/* ---- 布局模式 ---- */
+@media (max-width: 767px) {
+  .color-bar { width: 4px; margin: 12px 0; }
+  .shell { width: 100%; }
+  .sidebar, .sidebar.collapsed { width: 52px; }
+  .main { padding: 12px; flex: 1 1 auto; width: auto; }
+  .page { max-width: none; }
+  /* 窄屏没有折叠按钮,占位首行只浪费空间,直接收起 */
+  .app { --main-top: 12px; --page-head-h: 38px; }
+  .page-head:empty { display: none; }
+  .card-row1 { flex-wrap: nowrap; gap: 8px; }
+  .card-name-wrap { min-width: 0; flex: 0 1 auto; max-width: 46%; font-size: 18px; }
+  .card-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-addr-wrap { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  .card-addr {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-status { font-size: 13px; flex: none; margin-left: auto; white-space: nowrap; }
+  .card-row2 { align-items: flex-start; gap: 8px; }
+  .card-summary { font-size: 13px; min-width: 0; }
+  .card-actions { gap: 16px; }
+  .link-btn { font-size: 14px; }
+  .select-box { min-width: 0; width: 100%; }
+  .setting-row { flex-wrap: wrap; }
+  /* 窄屏:取消缩进;标签独占一行,控件下移一行;输入框与按钮/单位同处一行且同宽 */
+  .setting-row.setting-primary { align-items: flex-start; padding-top: 16px; margin-top: 0; }
+  .setting-row.setting-primary > .setting-label { flex: 0 0 100%; }
+  .setting-row.setting-primary > .dropdown {
+    width: 100%;
+    margin: 8px 0 0;
+  }
+  .setting-subrows { width: auto; padding-left: 0; }
+  .setting-subrows .setting-row { align-items: flex-start; }
+  .setting-subrows .setting-row > .setting-label {
+    flex: 0 0 100%; margin-bottom: 8px;
+  }
+  .setting-subrows .setting-size,
+  .setting-subrows .setting-days {
+    min-width: 0; width: auto; flex: 1 1 auto;
+  }
+  .setting-subrows .setting-controls {
+    width: 100%; flex-wrap: nowrap; gap: 12px;
+  }
+  .setting-subrows .btn-clear { margin-top: 0; }
+  .setting-hint { margin-left: 0; } /* 窄屏标签独占一行,提示与输入框同左缘 */
+  .search-input { width: 100%; }
+  /* 确认弹窗窄屏占满可用宽度,避免 min-width:380px 溢出小屏 */
+  .confirm-modal { min-width: 0; width: calc(100vw - 32px); max-width: none; }
+
+  /* 筛选条窄屏横向滚动:只压缩容器宽度、内容不换行,用户自行左右滑动;
+     隐藏滚动条,右缘渐隐露出半个标签暗示后面还有内容(对所有语言都成立)。 */
+  .filter-bar .tabs, .toolbar .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;              /* Firefox */
+    -ms-overflow-style: none;           /* IE/Edge */
+    -webkit-mask-image: linear-gradient(to right, var(--text) 88%, transparent 100%);
+    mask-image: linear-gradient(to right, var(--text) 88%, transparent 100%);
+  }
+  .filter-bar .tabs::-webkit-scrollbar,
+  .toolbar .tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari */
+  .filter-bar .tabs .tab, .toolbar .tabs .tab { flex: 0 0 auto; white-space: nowrap; }
+
+  /* 鼠标拖拽横滚:手型光标提示;拖动中禁文本选中、显示抓握态。触摸不受影响。 */
+  .filter-bar .tabs, .toolbar .tabs { cursor: grab; }
+  .filter-bar .tabs.dragging, .toolbar .tabs.dragging { cursor: grabbing; user-select: none; }
+  .filter-bar .tabs.dragging *, .toolbar .tabs.dragging * { user-select: none; }
+}
+
+/* ---- UI-01 中间档 768–900px:窄栏已出现,但内容区还不够宽 ----
+   原症状:六个 tab 换行压住首卡、地址与状态叠字、眼睛按钮跑出视口、页面横向滚动。
+   策略:把内边距还给内容;tab 沿用窄屏横滚不再换行;首行三个 flex 子项都允许收缩,
+   地址先省略、状态与眼睛固定可见;不靠 overflow 裁剪内容。 */
+@media (min-width: 768px) and (max-width: 900px) {
+  .main { padding: 12px; }
+  /* 1.1:中间宽度不够时,筛选 tab 向左挤压横滚(与 <768px 同策略),
+     搜索按钮/输入框固定在右侧不被挤压,页面本身不产生横向滚动。 */
+  .toolbar.page-head { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  /* 中间宽度下弹性 spacer 不再吃掉 tabs 空间,只留最小间隙。
+     收起态:tabs 占满整行,6 个分类全显示(与宽屏一致)。
+     展开态:搜索框出现后 tabs 才挤压横滚,并至少保留约 3 个 tab(144px)。 */
+  .toolbar.page-head { gap: 4px; }
+  .toolbar.page-head .toolbar-spacer { flex: 0 0 0; }
+  .toolbar.page-head:not(:has(.search-wrap)) .tabs { flex: 1 1 auto; }
+  .toolbar.page-head:has(.search-wrap) .tabs { flex: 1 1 0; min-width: 144px; }
+  .toolbar.page-head .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+    -webkit-mask-image: linear-gradient(to right, var(--text) 88%, transparent 100%);
+    mask-image: linear-gradient(to right, var(--text) 88%, transparent 100%);
+  }
+  .toolbar.page-head .tabs::-webkit-scrollbar { display: none; }
+  .toolbar.page-head .tabs .tab {
+    flex: 0 0 auto; white-space: nowrap;
+    padding: 6px 5px; font-size: 14px; gap: 4px;
+  }
+  .toolbar.page-head .search-wrap { flex: 0 0 auto; }
+  .toolbar.page-head .search-input { width: 200px; }
+  .card-body { padding: 14px 10px 14px 14px; }
+  .card-row1 { flex-wrap: nowrap; gap: 6px; }
+  .card-name-wrap { flex: 0 1 auto; min-width: 0; max-width: 32%; font-size: 18px; }
+  .card-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .card-addr-wrap { flex: 1 1 0; min-width: 0; }
+  .card-addr {
+    min-width: 0; font-size: 15px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .card-status { font-size: 13px; margin-left: auto; }
+  .card-actions { gap: 14px; }
+  .link-btn { font-size: 14px; }
+  .setting-subrows { width: 100%; padding-left: 0; }
+}
+
+/* ---- UI-08 390px:名称与掩码必须完整可读,不再 ellipsis 截断 ----
+   地址改占整行,状态回到行首,眼睛按钮跟在掩码后面;极窄屏靠换行而不是省略号。 */
+@media (max-width: 390px) {
+  .card-row1 { flex-wrap: wrap; row-gap: 4px; }
+  .card-name-wrap { flex: 1 1 auto; min-width: 0; max-width: none; font-size: 16px; }
+  .card-name {
+    overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all;
+  }
+  .card-addr-wrap { flex: 1 1 100%; min-width: 0; }
+  .card-addr {
+    font-size: 14px;
+    overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all;
+  }
+  .card-status { margin-left: 0; }
+  .card-actions { gap: 12px; flex-wrap: wrap; }
+}
+
+/* ADR-0027 密码状态机:全屏认证卡片 + 设置页密码区 */
+.auth-card { max-width: 420px; margin: 12vh auto; padding: 28px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.auth-card h1 { display: flex; align-items: center; gap: 8px; font-size: 20px; margin: 0 0 12px; }
+.auth-card .auth-hint { font-size: 13px; color: var(--status-text); margin: 0 0 16px; line-height: 1.6; }
+.auth-card form { display: flex; flex-direction: column; gap: 12px; }
+.auth-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.auth-card input { padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.auth-card button { padding: 10px; border: none; border-radius: 6px; background: var(--bar-idle); color: var(--on-accent); cursor: pointer; }
+.auth-card button:disabled { opacity: .6; cursor: not-allowed; }
+.auth-error { color: var(--error); font-size: 13px; margin: 0; }
+.setting-auth { align-items: flex-start; }
+.setting-auth > .setting-label { flex: 0 0 var(--settings-label-w); }
+.setting-auth-fields { display: flex; flex-direction: column; gap: 8px; flex: 0 0 var(--settings-input-w); width: var(--settings-input-w); max-width: none; margin-left: 54px; }
+.setting-auth-fields input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+/* ADR-0062:入口与上方输入框同宽同左缘、恢复框线、无图标;4px 空闲色竖条 + 文字 */
+.setting-auth-entry {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border: 1px solid var(--divider); background: var(--bg);
+  color: var(--text); text-align: left; cursor: pointer; font-size: 16px;
+}
+.setting-auth-entry::before {
+  content: ""; width: 4px; height: 1em; background: var(--bar-idle); flex: none;
+}
+.setting-auth-entry:focus-visible { outline: 2px solid var(--bar-idle); outline-offset: 2px; }
+.setting-auth-entry:hover { opacity: .8; }
+.setting-auth-notice { font-size: 13px; color: var(--status-text); }
+
+/* C4-b:后端关停后的全局终态覆盖卡片(压过 Shell,明确告知后端已停) */
+.backend-stopping-card {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; justify-content: center;
+  align-items: center; /* 列式 flex 下水平居中子元素 */
+  max-width: none; margin: 0; padding: 24px; text-align: center;
+  background: var(--bg);
+}
+/* .auth-card h1/.auth-hint 的 margin 简写 specificity 更高,这里直接覆盖为 0,靠 align-items 居中 */
+.backend-stopping-card > * {
+  max-width: 480px; margin-left: 0; margin-right: 0;
+}
+.backend-stopping-card h1 { justify-content: center; color: var(--error); }
+
+/* 文本 tone 放最后:与 .theme-sub 等组件规则同优先级时以这里为准(共用同一组 token) */
+.text-tone-ok { color: var(--ok); }
+.text-tone-error { color: var(--error); }
+.text-tone-caution { color: var(--caution); }
+.text-tone-warn { color: var(--warn); }
+
+/* ---- ADR-0051 应用级 toast:中间下滑、小色块+主题文字、X + 5s ---- */
+@keyframes toastIn {
+  from { transform: translateY(-130%); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.toast-stack {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  z-index: 99; width: min(380px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none; /* 无遮罩:不挡页面其余交互 */
+}
+.toast {
+  pointer-events: auto; position: relative;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 12px 36px 12px 14px;
+  font-size: 13px; line-height: 1.5; color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--divider);
+  box-shadow: 0 2px 10px var(--shadow);
+  animation: toastIn .24s ease-out;
+}
+.toast::before {
+  content: ""; width: 6px; align-self: stretch; flex: none;
+  background: var(--muted);
+}
+/* level→tone 由 tone.ts:toneOfLevel 唯一决策,这里只把 tone 落到 token(与 .tone-* 同源)。 */
+.toast-warn::before { background: var(--warn); }
+.toast-error::before { background: var(--error); }
+.toast-ok::before { background: var(--ok); }
+.toast-theme::before { background: var(--theme); }
+.toast-text { flex: 1; min-width: 0; }
+.toast-close {
+  position: absolute; top: 50%; right: 10px; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer;
+  color: var(--muted); font-size: 18px; line-height: 1; padding: 2px;
+}
+.toast-close:hover { color: var(--theme); }
+
+/* ---- UI-10 日志加载骨架:首屏拉取期间的占位行,不做假数据 ---- */
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+.log-skeleton {
+  height: 72px;
+  border-bottom: 1px solid var(--divider);
+  background: linear-gradient(90deg, var(--divider), var(--bg), var(--divider));
+  background-size: 200% 100%;
+  animation: skeletonPulse 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .log-skeleton { animation: none; } }
+.log-more { display: flex; justify-content: center; padding: 16px 0 8px; }
+.log-more .link-btn { font-size: 14px; text-decoration: underline; }

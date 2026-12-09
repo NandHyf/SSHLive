@@ -1,0 +1,29 @@
+设备列表: monitor
+日志: file-clock
+主题: palette
+设置: settings
+语言: globe
+关闭程序: power
+
+折叠侧边栏: panel-left-close
+展开侧边栏: panel-left-open
+搜索: search
+
+隐藏: eye-off
+显示: eye
+编辑: pen-line
+心跳包: monitor-activity
+
+复制: copy
+存储占用: database
+下拉箭头: chevron-down
+无结果: search-x
+关闭弹窗: x
+密码: key-round
+重置密码: rotate-ccw-key
+登录: log-in
+密码锁: lock-keyhole
+后端已关闭: server-off
+
+加载中: loader-circle
+请求错误: circle-x

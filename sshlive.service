@@ -1,0 +1,14 @@
+[Unit]
+Description=sshlive Manager (SSH channel pool)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__SSHLIVE_DIR__
+Environment=SSHLIVE_SERVE=1
+ExecStart=__SSHLIVE_BIN__
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=__SSHLIVE_WANTED__
