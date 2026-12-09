@@ -449,6 +449,8 @@ body {
 }
 .setting-meta { color: var(--status-text); font-size: 16px; }
 .setting-meta .setting-label { font-size: 16px; font-weight: 400; }
+/* 「上次清理」与上方设置区分开一段距离,不靠颜色区分层级 */
+.setting-meta-separated { margin-top: 16px; }
 
 /* 子项缩进:标签列固定 130px;wrapper 左内边距 54px(约对齐「存储占用」的「占」字),
    输入框统一 240px 成一列,按钮贴在旁边。 */

@@ -156,8 +156,9 @@ export function SettingsPage({ lang, onLangChange, authEnabled }: {
     try {
       await clearLogs()
       setConfirmOpen(false)
-      // 本地不再 pushToast;成功提示由后端 notify→SSE app_notify 统一出口(ADR-0051)给出,
-      // 「上次清理」行已含删除条数。
+      // 成功提示由后端 notify→SSE app_notify 统一出口(ADR-0051)给出,本地不再 pushToast;
+      // 但「日志」容量框与「上次清理」行读的是本地 stats,必须重新拉取,否则要重进页面才更新。
+      setStats(await getLogStats())
     } catch (err) {
       setStorageNotice(noticeOf(err))
     } finally {
@@ -247,6 +248,9 @@ export function SettingsPage({ lang, onLangChange, authEnabled }: {
               <span className="setting-unit">{t('common.duration.day')}</span>
             </div>
           </div>
+          <div className="setting-row setting-hint-row">
+            <span className="setting-hint">{t('settings.storage.hint')}</span>
+          </div>
           <div className="setting-row">
             <span className="setting-label">{t('settings.storage.size')}</span>
             <div className="setting-controls">
@@ -262,6 +266,9 @@ export function SettingsPage({ lang, onLangChange, authEnabled }: {
               />
               <span className="setting-unit">{t('common.size.mib')}</span>
             </div>
+          </div>
+          <div className="setting-row setting-hint-row">
+            <span className="setting-hint">{t('settings.storage.sizeHint')}</span>
           </div>
           <div className="setting-row">
             <span className="setting-label">{t('settings.storage.ratio')}</span>
@@ -280,14 +287,11 @@ export function SettingsPage({ lang, onLangChange, authEnabled }: {
             </div>
           </div>
           <div className="setting-row setting-hint-row">
-            <span className="setting-hint">{t('settings.storage.hint')}</span>
-          </div>
-          <div className="setting-row setting-hint-row">
             <span className="setting-hint">
-              {t('settings.storage.sizeHint').replace('{n}', String(keepRatio))}
+              {t('settings.storage.ratioHint').replace('{n}', String(keepRatio))}
             </span>
           </div>
-          <div className="setting-row setting-meta">
+          <div className="setting-row setting-meta setting-meta-separated">
             <span className="setting-label">{t('settings.storage.lastCleanup')}</span>
             <span>{lastLabel}</span>
           </div>
