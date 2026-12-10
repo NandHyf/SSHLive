@@ -1,3 +1,6 @@
+![banner](banner-dark-transparent.webp)
+[English](README.md)
+
 # SSHLive
 
 # 定位
@@ -22,15 +25,35 @@ agent 一条命令完成冷启动→执行→拿到真实退出码；高频短�
 
 ## 本机单人部署使用
 
-1. **构建**：后端 Go 1.27.3，`go build -o bin/sshlive ./cmd/sshlive`。若改动 `internal/web/frontend/src/**`，先 `cd internal/web/frontend && npm install && npm run build`（产物落 `dist/`，由 Go `go:embed` 内嵌，不要手写 dist）。
-2. **启动**：Linux/macOS 执行 `./start.sh`，Windows 执行 `start.bat`；两者按需构建、后台拉起 Manager，有显示器时打开 WebUI。也可直接 `sshlive start -w` 启动并打开 WebUI。
-3. **访问**：默认 `http://127.0.0.1:8534`，实际端口取 `~/.sshlive/sshlive.json` 的 `webui-port`。停止统一用 `sshlive shutdown`。
-4. **设置密码**：首次**远程**访问需设置密码——shell 用 `sshlive set-passwd`，或按 WebUI 首次设置页提示；修改用 `sshlive change-passwd`。忘记密码没有重置命令：先 `sshlive shutdown`，再手动删除 `~/.sshlive/auth.json`，下次远程访问会重新进入首次设置流程。
-5. **常用配置**：编辑 `~/.sshlive/sshlive.json`，常用项见 `docs/nginx-proxy.md` 与 `req.md §5`；字段非法时，普通字段回落默认、安全字段（`trusted_proxies`/`trusted-hosts`/`base_path`/`trusted_proxy_no_token`）拒绝启动。
-6. **让 agent 接入**：把本仓库 `AGENTS.md` 的「sshlive 接入」整段复制到 agent 工作目录的 `AGENTS.md`（已有该文件则追加到文末）。内容如下：
+### 1. 添加系统环境变量
 
-### agent.md（复制到使用目录的内容）
+把下面命令里的 `<sshlive目录>` 替换为你实际解压二进制的目录（即 `bin/sshlive.exe` 或 `bin/sshlive` 所在目录的上一级）。
 
+**Windows**
+
+````
+任选一个 Shell 复制执行（一次）即可
+
+# Power Shell
+[Environment]::SetEnvironmentVariable('Path', $env:Path + ';<sshlive目录>\bin', 'User')
+
+# CMD
+setx Path "%Path%;<sshlive目录>\bin"
+
+# Git Bash
+echo 'export PATH="$PATH:<sshlive目录>/bin"' >> ~/.bashrc
+````
+
+**Linux / MacOS（未经验证）**
+
+````
+# bash
+echo 'export PATH="$PATH:<sshlive目录>/bin"' >> ~/.bashrc
+````
+
+### 2. 将以下内容复制进 agent.md 中
+
+````markdown
 ## sshlive 接入
 
 用宿主可用的 shell 执行 `sshlive conduit`。agent 只报目标地址和任务信息加命令，命令在远端执行，结果和退出码原样返回。通道由 sshlive 自动管理，agent 不需要关心端口或通道的生命周期。
@@ -41,7 +64,7 @@ agent 一条命令完成冷启动→执行→拿到真实退出码；高频短�
 ### 申请并执行命令
 
 ```bash
-cd /a/sshlive && ./bin/sshlive.exe conduit \
+cd /path/to/dir/sshlive && ./bin/sshlive conduit \
   -host <目标IP> -port 22 \
   -agent "<宿主产品名，如 ZCode、DeepSeek Harness>" \
   -task "<任务名：ASCII 短语>" \
@@ -53,7 +76,7 @@ DSH Windows（PowerShell）：
 
 ```powershell
 $sid = if ($env:ZCODE_SESSION_ID) { $env:ZCODE_SESSION_ID } else { $env:DSH_SESSION_ID }
-Set-Location A:\sshlive
+Set-Location <sshlive目录>
 .\bin\sshlive.exe conduit -host <目标IP> -port 22 -agent "<宿主产品名>" -task "<ASCII 短语>" -session $sid -- <command> [args...]
 ```
 
@@ -75,7 +98,7 @@ Set-Location A:\sshlive
 - 缓冲期到点仍无同 key 重连 → conduit 自动释放该通道；
 - Manager 重启后通道丢失，agent 重发命令即可。
 
-### shutdown 的定位（兜底命令，不是日常流程）
+### shutdown（兜底命令，不是日常流程）
 
 `sshlive shutdown` 是显式、幂等的关停命令，**agent 日常任务不要调用**。它仅在以下场景使用：
 
@@ -85,12 +108,17 @@ Set-Location A:\sshlive
 它会中断所有连接/通道；systemd 下 `Restart=on-failure`，手动 shutdown（exit 0）不会被自动拉起，需再次 `sshlive start` 或由用户决定。
 
 **不要**用 `POST /api/tunnels/{id}/stop` 当关通道用——那是设备级停止，会杀掉该主机全部 SSH 连接。
+````
+
+> **首次启动补充**：按第 1 步把二进制目录加入 PATH 后，执行 `sshlive start -w` 启动 Manager 并打开 WebUI，默认地址 `http://127.0.0.1:8534`（实际端口取 `~/.sshlive/sshlive.json` 的 `webui-port`）。首次**远程**访问需设置密码——用 `sshlive set-passwd`，或按 WebUI 首次设置页提示；修改用 `sshlive change-passwd`。忘记密码没有重置命令：先 `sshlive shutdown`，再手动删除 `~/.sshlive/auth.json`，下次远程访问会重新进入首次设置流程。停止统一用 `sshlive shutdown`。
 
 ## 多人服务器部署使用
 
+### 1. 实例与配置
+
 前提：**每个 OS 用户各自运行一个实例、各自 `~/.sshlive/`，用不同域名路由到各自实例**。同主机不同端口会串会话 cookie（cookie 不区分端口），不支持；单域名不同路径可用 `base_path` 隔离。应用内不做多租户账号体系。
 
-1. 为每个用户按「本机单人部署使用」第 1–2 步构建并启动实例，监听回环 `127.0.0.1:8534`（每用户端口可不同）。
+1. 为每个用户按「本机单人部署使用」第 1 步把二进制目录加入 PATH，并按上面的「首次启动补充」启动实例，监听回环 `127.0.0.1:8534`（每用户端口可不同）。
 2. 编辑各用户 `~/.sshlive/sshlive.json`，至少设置以下字段（完整说明见 `docs/nginx-proxy.md`），改完重启该用户实例：
 
 ```json
@@ -104,22 +132,22 @@ Set-Location A:\sshlive
 }
 ```
 
-3. **让 agent 接入**：复制 `AGENTS.md` 的「sshlive 接入」整段到 agent 工作目录的 `AGENTS.md`，步骤与内容同「本机单人部署使用」第 6 步。
-4. 按下文注册 systemd（让实例崩溃后自动恢复）并配置反向代理与前向认证。
+3. **让 agent 接入**：把「本机单人部署使用」第 2 步的代码块整段复制到 agent 工作目录的 `AGENTS.md`，内容不变。
+4. 按下面两节注册 systemd（让实例崩溃后自动恢复）并配置反向代理与前向认证。
 
-### 注册systemd
+### 2. 注册systemd
 
 在仓库根目录执行 `./reg-systemd.sh`：默认 `--user`（用户级 `~/.config/systemd/user`，无需 root），`--system` 需 root。脚本生成 `sshlive.service`（`WorkingDirectory` 为仓库根目录、`Environment=SSHLIVE_SERVE=1`、`ExecStart` 指向该用户的二进制、`Restart=on-failure`、`RestartSec=3`），执行 `daemon-reload` 并 `enable`，但**不启动**。
 
 启动仍用 `./start.sh` 或 `sshlive start`；停止用 `sshlive shutdown`。注意 systemd 下手动 shutdown（exit 0）不会被自动拉起，需再次 `sshlive start`。
 
-### 配置反向代理与前向认证
+### 3. 配置反向代理与前向认证
 
-按 `docs/nginx-proxy.md` 操作，模板在 `docs/examples/nginx-domain.conf` 与 `nginx-authelia.conf`（只改占位符）：
+按 `docs/nginx-proxy.md` 操作，模板在 `docs/examples/nginx-domain.conf` 与 `docs/examples/nginx-authelia.conf`（只改占位符）：
 
 - nginx 在服务端注入 `Authorization: Bearer <该实例 api_token>`，不下发给浏览器；每实例一个 token，不共用。
 - 转发 `Host` / `X-Forwarded-Host` / `X-Forwarded-Proto` / `X-Forwarded-For`；后端据 `X-Forwarded-Proto=https` 给会话 cookie 加 `Secure`。
-- SSE 响应已带 `X-Accel-Buffering: no`，一般无需额外 `proxy_buffering off`；`proxy_read_timeout` 取 120s（大于 30s 心跳）。
+- SSE 响应已带 `X-Accel-Buffering: no`，一般无需额外 `proxy_buffering off`；`proxy_read_timeout` 取 120s（需大于实际心跳间隔，默认 30s）。
 - 接入 Authelia forward auth 时设 `disable_builtin_login: true`（用户认证交前置验证器，不弹内置登录 Modal），并保持 `auth_enabled: true`；锁定/冷却由 Authelia 承担。
 - 极简预设：`reverse_proxy: true` 一键打开代理兼容；`trusted_proxy_no_token: true` 仅对可信代理来源免 token（须配 `trusted_proxies` 或 `reverse_proxy`）；`base_path: "/alice"` 支持单域名路径路由（cookie `Path` 跟随前缀）。
 
@@ -145,15 +173,13 @@ sshlive
 
 ## 关于`conduit`的补充说明
 
-`conduit` 只支持完整子命令名（无缩写）；其内部 flags 全部仅长形式：`-host` / `-port` / `-agent` / `-task` / `-session` / `-addr`，无单字别名（`-addr` 是代码内覆盖项，help 未列）；`-port` 默认 22。
+`conduit` 只支持完整子命令名（无缩写）；其内部 flags 全部仅长形式：`-host` / `-port` / `-agent` / `-task` / `-session` / `-addr`，无单字别名（`-addr` 为端点地址覆盖项）；`-port` 默认 22。
 
 - `--` 之后是 argv 数组，本地不经 shell；命令与参数分开写避免注入；跑 shell 脚本仍推荐整条命令作为单个参数（如 `'echo a; echo b'`）。
 - `-session` 从环境变量读取（Bash 用 `${ZCODE_SESSION_ID:-$DSH_SESSION_ID}`，PowerShell 用 `$env:`），不要写死；两者都未设置时每次调用新建通道、不缓冲，命令结束后通道立即释放。
 - `-task` 可选，纯 ASCII 短语，4–12 字概括命令目的；`-agent` 填宿主产品名，不是模型名或 subagent 名。
 - 退出码原样透传；内层 ssh 连接层失败（ssh 自身 255）返回 1。
 - `sshlive conduit` 内置探测与按需启动，agent 无需探活/启动；`sshlive shutdown` 是兜底命令，不是日常流程。
-
-<a id="design"></a>
 
 ## 设计说明
 
